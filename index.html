@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradePulse AI — วิเคราะห์หุ้นระยะสั้น 1-2 สัปดาห์</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans Thai -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            bgMain: '#0b0e14',
+            bgCard: '#151a24',
+            bgCardHover: '#1b2230',
+            borderDark: '#232a3b',
+            bull: '#00c805',
+            bullSoft: '#26a69a',
+            bear: '#ff3b30',
+            bearSoft: '#ef5350',
+            accent: '#3b82f6',
+            warn: '#f59e0b',
+          },
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans Thai"', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0b0e14;
+      color: #e2e8f0;
+      font-family: 'Inter', 'Noto Sans Thai', sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Custom Scrollbar for Trading Feel */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0e14;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #232a3b;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+
+    /* Shimmer loading animation */
+    @keyframes shimmer {
+      0% { background-position: -1000px 0; }
+      100% { background-position: 1000px 0; }
+    }
+    .shimmer {
+      background: linear-gradient(90deg, #151a24 25%, #1e2636 50%, #151a24 75%);
+      background-size: 1000px 100%;
+      animation: shimmer 1.8s infinite linear;
+    }
+
+    /* Subtle pulse glow */
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.6; }
+      50% { opacity: 1; }
+    }
+    .pulse-glow {
+      animation: pulseGlow 2s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-bullSoft/30 selection:text-white">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-bgMain/90 backdrop-blur-md border-b border-borderDark">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-bullSoft to-emerald-600 flex items-center justify-center shadow-lg shadow-emerald-900/30">
+          <i class="fa-solid fa-chart-line text-white text-sm"></i>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-none">
+            TradePulse <span class="text-bullSoft">AI</span>
+          </h1>
+          <p class="text-[11px] text-slate-400 mt-0.5">วิเคราะห์หุ้นระยะสั้น 1–2 สัปดาห์ (Swing Trade)</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span class="hidden sm:inline-flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-full bg-bgCard border border-borderDark text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-bull pulse-glow"></span>
+          Gemini 3 Flash + Search
+        </span>
+        <button
+          id="clearAllBtn"
+          type="button"
+          title="ล้างข้อมูลและประวัติ"
+          class="text-xs px-3 py-1.5 rounded-lg bg-bgCard hover:bg-bgCardHover border border-borderDark text-slate-300 hover:text-white transition flex items-center gap-1.5"
+        >
+          <i class="fa-solid fa-rotate-left text-[11px]"></i>
+          <span class="hidden sm:inline">ล้างค่า</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Search & Quick Picks Section -->
+    <section class="bg-bgCard border border-borderDark rounded-2xl p-4 sm:p-6 shadow-xl shadow-black/20">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="flex-1">
+          <label for="tickerInput" class="block text-xs font-medium text-slate-400 mb-2">
+            กรอกชื่อย่อหุ้น (Ticker Symbol) เช่น AMPX, SPUS, NVDA, TSLA, AAPL, AMD
+          </label>
+          <form id="analyzeForm" class="flex flex-col sm:flex-row gap-2.5">
+            <div class="relative flex-1">
+              <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+              <input
+                id="tickerInput"
+                type="text"
+                placeholder="พิมพ์ชื่อหุ้น เช่น AMPX..."
+                autocomplete="off"
+                class="w-full pl-10 pr-4 py-3 rounded-xl bg-bgMain border border-borderDark text-white placeholder-slate-500 text-sm sm:text-base font-semibold uppercase tracking-wide focus:outline-none focus:border-bullSoft focus:ring-1 focus:ring-bullSoft transition"
+              />
+            </div>
+            <button
+              id="analyzeBtn"
+              type="submit"
+              class="px-6 py-3 rounded-xl bg-gradient-to-r from-bullSoft to-emerald-500 hover:from-emerald-500 hover:to-bull text-slate-950 font-bold text-sm sm:text-base shadow-lg shadow-emerald-900/25 active:scale-[0.98] transition flex items-center justify-center gap-2 whitespace-nowrap"
+            >
+              <i class="fa-solid fa-bolt"></i>
+              <span>วิเคราะห์หุ้น</span>
+            </button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Popular Tickers -->
+      <div class="mt-4 pt-4 border-t border-borderDark/70 flex flex-col sm:flex-row sm:items-center gap-2.5 justify-between">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-slate-400 mr-1">
+            <i class="fa-solid fa-fire text-amber-400 mr-1"></i>หุ้นยอดนิยม:
+          </span>
+          <button type="button" data-ticker="AMPX" class="quick-ticker px-3 py-1 rounded-lg text-xs font-semibold bg-bgMain hover:bg-bgCardHover border border-borderDark hover:border-bullSoft/60 text-slate-200 transition">AMPX</button>
+          <button type="button" data-ticker="SPUS" class="quick-ticker px-3 py-1 rounded-lg text-xs font-semibold bg-bgMain hover:bg-bgCardHover border border-borderDark hover:border-bullSoft/60 text-slate-200 transition">SPUS</button>
+          <button type="button" data-ticker="AMD" class="quick-ticker px-3 py-1 rounded-lg text-xs font-semibold bg-bgMain hover:bg-bgCardHover border border-borderDark hover:border-bullSoft/60 text-slate-200 transition">AMD</button>
+          <button type="button" data-ticker="TSLA" class="quick-ticker px-3 py-1 rounded-lg text-xs font-semibold bg-bgMain hover:bg-bgCardHover border border-borderDark hover:border-bullSoft/60 text-slate-200 transition">TSLA</button>
+          <button type="button" data-ticker="TSMC" class="quick-ticker px-3 py-1 rounded-lg text-xs font-semibold bg-bgMain hover:bg-bgCardHover border border-borderDark hover:border-bullSoft/60 text-slate-200 transition">TSMC</button>
+          <button type="button" data-ticker="ASML" class="quick-ticker px-3 py-1 rounded-lg text-xs font-semibold bg-bgMain hover:bg-bgCardHover border border-borderDark hover:border-bullSoft/60 text-slate-200 transition">ASML</button>
+        </div>
+
+        <!-- Recent History -->
+        <div id="historyContainer" class="hidden flex-wrap items-center gap-1.5">
+          <span class="text-xs text-slate-500 mr-1"><i class="fa-regular fa-clock mr-1"></i>ล่าสุด:</span>
+          <div id="historyList" class="flex flex-wrap gap-1.5"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Error / Status Notification Banner (Replaces alert()) -->
+    <div id="alertBox" class="hidden rounded-xl border p-4 text-sm flex items-start gap-3 transition">
+      <i id="alertIcon" class="fa-solid fa-circle-info mt-0.5"></i>
+      <div class="flex-1">
+        <p id="alertTitle" class="font-semibold"></p>
+        <p id="alertMessage" class="text-xs mt-0.5 opacity-90"></p>
+      </div>
+      <button type="button" id="closeAlertBtn" class="text-current opacity-60 hover:opacity-100">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Empty Welcome State -->
+    <section id="emptyState" class="bg-bgCard/60 border border-dashed border-borderDark rounded-2xl p-10 sm:p-14 text-center">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-bgMain border border-borderDark flex items-center justify-center mb-4">
+        <i class="fa-solid fa-magnifying-glass-chart text-2xl text-bullSoft"></i>
+      </div>
+      <h2 class="text-lg sm:text-xl font-bold text-white">พร้อมวิเคราะห์หุ้นสำหรับแผนเทรด 1–2 สัปดาห์</h2>
+      <p class="text-sm text-slate-400 max-w-lg mx-auto mt-2">
+        กรอกชื่อย่อหุ้นด้านบน หรือกดปุ่มลัด เช่น <span class="text-slate-200 font-medium">AMPX</span>, <span class="text-slate-200 font-medium">SPUS</span>, <span class="text-slate-200 font-medium">AMD</span> เพื่อให้ AI สรุปแนวโน้ม แนวรับ–แนวต้าน แผนเข้าซื้อ–ตัดขาดทุน และปัจจัยเร่งที่ต้องจับตา
+      </p>
+    </section>
+
+    <!-- Loading Skeleton -->
+    <section id="loadingState" class="hidden space-y-6">
+      <div class="flex items-center justify-center gap-3 py-3 text-sm text-bullSoft">
+        <i class="fa-solid fa-circle-notch fa-spin text-base"></i>
+        <span id="loadingText">กำลังค้นหาข้อมูลล่าสุดและวิเคราะห์ทางเทคนิคด้วย Gemini AI...</span>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 h-40 rounded-2xl shimmer border border-borderDark"></div>
+        <div class="h-40 rounded-2xl shimmer border border-borderDark"></div>
+      </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="h-28 rounded-2xl shimmer border border-borderDark"></div>
+        <div class="h-28 rounded-2xl shimmer border border-borderDark"></div>
+        <div class="h-28 rounded-2xl shimmer border border-borderDark"></div>
+        <div class="h-28 rounded-2xl shimmer border border-borderDark"></div>
+      </div>
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="h-64 rounded-2xl shimmer border border-borderDark"></div>
+        <div class="h-64 rounded-2xl shimmer border border-borderDark"></div>
+      </div>
+    </section>
+
+    <!-- Results Dashboard -->
+    <div id="resultsDashboard" class="hidden space-y-6">
+
+      <!-- Top Overview Row -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <!-- Ticker Summary Card -->
+        <div class="lg:col-span-2 bg-bgCard border border-borderDark rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+          <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <h2 id="resTicker" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">—</h2>
+                <span id="resBiasBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border">
+                  —
+                </span>
+                <span id="resConfidenceBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-bgMain border border-borderDark text-slate-300">
+                  ความเชื่อมั่น: —
+                </span>
+              </div>
+              <p id="resCompanyName" class="text-sm text-slate-400 mt-1">—</p>
+            </div>
+
+            <div class="text-left sm:text-right">
+              <p class="text-[11px] text-slate-400 uppercase tracking-wider">ราคาปัจจุบัน (โดยประมาณ)</p>
+              <p id="resPrice" class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">—</p>
+              <p id="resPriceNote" class="text-[11px] text-slate-500 mt-0.5">กรอบเวลา: 1–2 สัปดาห์ข้างหน้า</p>
+            </div>
+          </div>
+
+          <div class="bg-bgMain/80 border border-borderDark/80 rounded-xl p-4">
+            <p class="text-xs font-semibold text-slate-400 mb-1.5">
+              <i class="fa-solid fa-compass mr-1.5 text-bullSoft"></i>สรุปมุมมองแนวโน้ม (1–2 สัปดาห์)
+            </p>
+            <p id="resSummary" class="text-sm text-slate-200 leading-relaxed">—</p>
+          </div>
+        </div>
+
+        <!-- Quick Trading Plan Card -->
+        <div class="bg-bgCard border border-borderDark rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-crosshairs text-accent"></i>
+                แผนเทรดระยะสั้น (AI)
+              </h3>
+              <span id="resActionBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-bgMain border border-borderDark text-slate-300">
+                Swing Trade
+              </span>
+            </div>
+
+            <div class="space-y-2.5 text-sm">
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-bgMain border border-borderDark/70">
+                <span class="text-slate-400 text-xs">โซนเข้าซื้อ (Entry Zone)</span>
+                <span id="resEntryZone" class="font-bold text-white">—</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-bull/5 border border-bull/20">
+                <span class="text-bullSoft text-xs font-medium">เป้าหมาย 1 (TP1)</span>
+                <span id="resTP1" class="font-bold text-bullSoft">—</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-bull/10 border border-bull/30">
+                <span class="text-bull text-xs font-medium">เป้าหมาย 2 (TP2)</span>
+                <span id="resTP2" class="font-bold text-bull">—</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-bear/10 border border-bear/30">
+                <span class="text-bearSoft text-xs font-medium">จุดตัดขาดทุน (Stop Loss)</span>
+                <span id="resSL" class="font-bold text-bearSoft">—</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-borderDark flex items-center justify-between">
+            <span class="text-xs text-slate-400">Risk / Reward (R:R ที่ TP1)</span>
+            <span id="resRR" class="text-base font-extrabold text-white">—</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Key Support & Resistance Levels -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-bgCard border border-borderDark rounded-2xl p-4 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-1 bg-bear"></div>
+          <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wide">แนวต้านที่ 2 (R2)</p>
+          <p id="resR2" class="text-xl sm:text-2xl font-extrabold text-bearSoft mt-1">—</p>
+          <p class="text-[11px] text-slate-500 mt-1">ต้านหลัก / เป้าไกล</p>
+        </div>
+        <div class="bg-bgCard border border-borderDark rounded-2xl p-4 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-1 bg-bearSoft"></div>
+          <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wide">แนวต้านที่ 1 (R1)</p>
+          <p id="resR1" class="text-xl sm:text-2xl font-extrabold text-rose-300 mt-1">—</p>
+          <p class="text-[11px] text-slate-500 mt-1">ต้านใกล้ / จุดขายบางส่วน</p>
+        </div>
+        <div class="bg-bgCard border border-borderDark rounded-2xl p-4 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-1 bg-bullSoft"></div>
+          <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wide">แนวรับที่ 1 (S1)</p>
+          <p id="resS1" class="text-xl sm:text-2xl font-extrabold text-teal-300 mt-1">—</p>
+          <p class="text-[11px] text-slate-500 mt-1">รับใกล้ / จุดย่อสะสม</p>
+        </div>
+        <div class="bg-bgCard border border-borderDark rounded-2xl p-4 relative overflow-hidden">
+          <div class="absolute top-0 left-0 right-0 h-1 bg-bull"></div>
+          <p class="text-[11px] font-medium text-slate-400 uppercase tracking-wide">แนวรับที่ 2 (S2)</p>
+          <p id="resS2" class="text-xl sm:text-2xl font-extrabold text-bull mt-1">—</p>
+          <p class="text-[11px] text-slate-500 mt-1">รับหลัก / ห้ามหลุด</p>
+        </div>
+      </div>
+
+      <!-- Technical Indicators & Catalysts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Technical Indicators Outlook -->
+        <div class="bg-bgCard border border-borderDark rounded-2xl p-5 sm:p-6 space-y-4">
+          <h3 class="text-base font-bold text-white flex items-center gap-2">
+            <i class="fa-solid fa-wave-square text-bullSoft"></i>
+            ตัวชี้วัดทางเทคนิค (Technical Indicators)
+          </h3>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="bg-bgMain border border-borderDark/80 rounded-xl p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-semibold text-slate-300">RSI (14)</span>
+                <span id="techRsiSignal" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">—</span>
+              </div>
+              <p id="techRsiText" class="text-xs text-slate-400 leading-relaxed mt-1">—</p>
+            </div>
+
+            <div class="bg-bgMain border border-borderDark/80 rounded-xl p-3.5">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-semibold text-slate-300">MACD</span>
+                <span id="techMacdSignal" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">—</span>
+              </div>
+              <p id="techMacdText" class="text-xs text-slate-400 leading-relaxed mt-1">—</p>
+            </div>
+
+            <div class="bg-bgMain border border-borderDark/80 rounded-xl p-3.5 sm:col-span-2">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-semibold text-slate-300">เส้นค่าเฉลี่ย EMA (20 / 50 / 100 / 200)</span>
+                <span id="techEmaSignal" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">—</span>
+              </div>
+              <p id="techEmaText" class="text-xs text-slate-400 leading-relaxed mt-1">—</p>
+            </div>
+
+            <div class="bg-bgMain border border-borderDark/80 rounded-xl p-3.5 sm:col-span-2">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-xs font-semibold text-slate-300">ปริมาณการซื้อขาย (Volume)</span>
+                <span id="techVolSignal" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">—</span>
+              </div>
+              <p id="techVolText" class="text-xs text-slate-400 leading-relaxed mt-1">—</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Catalysts & Risk Assessment -->
+        <div class="space-y-4 flex flex-col">
+          <div class="bg-bgCard border border-borderDark rounded-2xl p-5 sm:p-6 flex-1">
+            <h3 class="text-base font-bold text-white flex items-center gap-2 mb-3">
+              <i class="fa-solid fa-bolt text-warn"></i>
+              ปัจจัยเร่ง & ข่าวสารที่ต้องจับตา (1–2 สัปดาห์)
+            </h3>
+            <ul id="resCatalysts" class="space-y-2.5 text-sm text-slate-300">
+              <!-- Populated by JS -->
+            </ul>
+          </div>
+
+          <div class="bg-bgCard border border-bear/30 rounded-2xl p-5">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="text-sm font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-shield-halved text-bearSoft"></i>
+                การประเมินความเสี่ยง (Risk Assessment)
+              </h3>
+              <span id="resRiskLevel" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-bear/15 text-bearSoft border border-bear/30">—</span>
+            </div>
+            <p id="resRiskText" class="text-xs sm:text-sm text-slate-300 leading-relaxed">—</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Position Sizing & Risk/Reward Calculator -->
+      <section class="bg-bgCard border border-borderDark rounded-2xl p-5 sm:p-6 shadow-xl shadow-black/20">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h3 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-calculator text-bullSoft"></i>
+              เครื่องคำนวณ Position Sizing & Risk/Reward
+            </h3>
+            <p class="text-xs text-slate-400 mt-0.5">ปรับตัวเลขเพื่อคำนวณจำนวนหุ้นที่ควรซื้อและความเสี่ยงต่อไม้ได้ทันที</p>
+          </div>
+          <button
+            id="syncPlanBtn"
+            type="button"
+            class="self-start sm:self-auto text-xs px-3 py-1.5 rounded-lg bg-bgMain hover:bg-bgCardHover border border-borderDark text-bullSoft font-medium transition flex items-center gap-1.5"
+          >
+            <i class="fa-solid fa-arrows-rotate text-[11px]"></i>
+            ดึงค่าจากแผน AI ล่าสุด
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Inputs -->
+          <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            <div>
+              <label for="calcCapital" class="block text-[11px] font-medium text-slate-400 mb-1">เงินทุนทั้งหมด ($)</label>
+              <input id="calcCapital" type="number" step="100" value="10000" class="calc-input w-full px-3 py-2.5 rounded-xl bg-bgMain border border-borderDark text-white text-sm font-semibold focus:outline-none focus:border-bullSoft" />
+            </div>
+            <div>
+              <label for="calcRiskPct" class="block text-[11px] font-medium text-slate-400 mb-1">ความเสี่ยงต่อไม้ (%)</label>
+              <input id="calcRiskPct" type="number" step="0.25" value="2" class="calc-input w-full px-3 py-2.5 rounded-xl bg-bgMain border border-borderDark text-white text-sm font-semibold focus:outline-none focus:border-bullSoft" />
+            </div>
+            <div class="col-span-2 sm:col-span-1">
+              <label for="calcEntry" class="block text-[11px] font-medium text-slate-400 mb-1">ราคาเข้าซื้อ Entry ($)</label>
+              <input id="calcEntry" type="number" step="0.01" value="8.75" class="calc-input w-full px-3 py-2.5 rounded-xl bg-bgMain border border-borderDark text-white text-sm font-semibold focus:outline-none focus:border-bullSoft" />
+            </div>
+            <div>
+              <label for="calcSL" class="block text-[11px] font-medium text-bearSoft mb-1">จุดตัดขาดทุน SL ($)</label>
+              <input id="calcSL" type="number" step="0.01" value="8.00" class="calc-input w-full px-3 py-2.5 rounded-xl bg-bgMain border border-bear/40 text-white text-sm font-semibold focus:outline-none focus:border-bear" />
+            </div>
+            <div>
+              <label for="calcTP1" class="block text-[11px] font-medium text-bullSoft mb-1">เป้าหมาย TP1 ($)</label>
+              <input id="calcTP1" type="number" step="0.01" value="9.60" class="calc-input w-full px-3 py-2.5 rounded-xl bg-bgMain border border-bullSoft/40 text-white text-sm font-semibold focus:outline-none focus:border-bullSoft" />
+            </div>
+            <div>
+              <label for="calcTP2" class="block text-[11px] font-medium text-bull mb-1">เป้าหมาย TP2 ($)</label>
+              <input id="calcTP2" type="number" step="0.01" value="10.20" class="calc-input w-full px-3 py-2.5 rounded-xl bg-bgMain border border-bull/40 text-white text-sm font-semibold focus:outline-none focus:border-bull" />
+            </div>
+          </div>
+
+          <!-- Outputs -->
+          <div class="lg:col-span-5 grid grid-cols-2 gap-3 bg-bgMain border border-borderDark rounded-2xl p-4">
+            <div>
+              <p class="text-[11px] text-slate-400">จำนวนหุ้นที่แนะนำ</p>
+              <p id="outShares" class="text-xl font-extrabold text-white mt-0.5">—</p>
+              <p id="outPositionValue" class="text-[11px] text-slate-500 mt-0.5">มูลค่าไม้: —</p>
+            </div>
+            <div>
+              <p class="text-[11px] text-slate-400">อัตราส่วน R:R (TP1 / TP2)</p>
+              <p id="outRR" class="text-xl font-extrabold text-accent mt-0.5">—</p>
+              <p id="outRiskPerShare" class="text-[11px] text-slate-500 mt-0.5">ความเสี่ยง/หุ้น: —</p>
+            </div>
+            <div class="pt-2 border-t border-borderDark/80">
+              <p class="text-[11px] text-bearSoft">ขาดทุนสูงสุด (SL)</p>
+              <p id="outMaxLoss" class="text-base font-bold text-bear mt-0.5">—</p>
+            </div>
+            <div class="pt-2 border-t border-borderDark/80">
+              <p class="text-[11px] text-bullSoft">กำไรคาดหวัง (TP1 / TP2)</p>
+              <p id="outProfit" class="text-base font-bold text-bull mt-0.5">—</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Grounding Sources -->
+      <div id="sourcesBox" class="hidden bg-bgCard/70 border border-borderDark rounded-xl p-4">
+        <p class="text-xs font-semibold text-slate-400 mb-2">
+          <i class="fa-solid fa-link mr-1.5"></i>แหล่งข้อมูลอ้างอิงจาก Google Search
+        </p>
+        <div id="sourcesList" class="flex flex-wrap gap-2"></div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Disclaimer Footer -->
+  <footer class="border-t border-borderDark bg-bgMain/90 mt-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5">
+      <div class="flex items-start gap-3 text-xs text-slate-400 leading-relaxed">
+        <i class="fa-solid fa-triangle-exclamation text-warn mt-0.5 text-sm shrink-0"></i>
+        <p>
+          <strong class="text-slate-200">คำเตือน (Disclaimer):</strong>
+          ข้อมูลและบทวิเคราะห์ทั้งหมดสร้างขึ้นโดย AI เพื่อวัตถุประสงค์ในการศึกษาและประกอบการตัดสินใจเท่านั้น <strong class="text-slate-300">ไม่ใช่คำแนะนำในการลงทุน</strong> การซื้อขายหุ้นระยะสั้นมีความเสี่ยงสูง ผู้ลงทุนควรตรวจสอบราคาตลาดล่าสุด กราฟจริง และงบการเงินจากแหล่งข้อมูลทางการก่อนส่งคำสั่งซื้อขายทุกครั้ง
+        </p>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // --- Configuration ---
+    const apiKey = ""; // Leave empty: Canvas runtime injects the key automatically
+    const MODEL_NAME = "gemini-3-flash-preview";
+    const HISTORY_KEY = "tradepulse_ai_history_v1";
+
+    // Store latest AI plan numbers for calculator sync
+    let latestPlanData = null;
+
+    // --- DOM Elements ---
+    const analyzeForm = document.getElementById('analyzeForm');
+    const tickerInput = document.getElementById('tickerInput');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const clearAllBtn = document.getElementById('clearAllBtn');
+    const emptyState = document.getElementById('emptyState');
+    const loadingState = document.getElementById('loadingState');
+    const loadingText = document.getElementById('loadingText');
+    const resultsDashboard = document.getElementById('resultsDashboard');
+
+    const alertBox = document.getElementById('alertBox');
+    const alertIcon = document.getElementById('alertIcon');
+    const alertTitle = document.getElementById('alertTitle');
+    const alertMessage = document.getElementById('alertMessage');
+    const closeAlertBtn = document.getElementById('closeAlertBtn');
+
+    const historyContainer = document.getElementById('historyContainer');
+    const historyList = document.getElementById('historyList');
+
+    // Calculator Elements
+    const calcCapital = document.getElementById('calcCapital');
+    const calcRiskPct = document.getElementById('calcRiskPct');
+    const calcEntry = document.getElementById('calcEntry');
+    const calcSL = document.getElementById('calcSL');
+    const calcTP1 = document.getElementById('calcTP1');
+    const calcTP2 = document.getElementById('calcTP2');
+    const syncPlanBtn = document.getElementById('syncPlanBtn');
+
+    // --- Utility Functions ---
+    function showAlert(title, message, type = 'error') {
+      alertBox.classList.remove('hidden', 'bg-bear/10', 'border-bear/40', 'text-bearSoft', 'bg-warn/10', 'border-warn/40', 'text-warn', 'bg-accent/10', 'border-accent/40', 'text-blue-300');
+      alertIcon.className = 'mt-0.5 fa-solid';
+      if (type === 'error') {
+        alertBox.classList.add('bg-bear/10', 'border-bear/40', 'text-bearSoft');
+        alertIcon.classList.add('fa-circle-exclamation');
+      } else if (type === 'warn') {
+        alertBox.classList.add('bg-warn/10', 'border-warn/40', 'text-warn');
+        alertIcon.classList.add('fa-triangle-exclamation');
+      } else {
+        alertBox.classList.add('bg-accent/10', 'border-accent/40', 'text-blue-300');
+        alertIcon.classList.add('fa-circle-info');
+      }
+      alertTitle.textContent = title;
+      alertMessage.textContent = message;
+    }
+
+    function hideAlert() {
+      alertBox.classList.add('hidden');
+    }
+
+    function formatPrice(val) {
+      if (val === null || val === undefined || isNaN(Number(val))) return '—';
+      return '$' + Number(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatMoney(val) {
+      if (isNaN(val) || !isFinite(val)) return '—';
+      return '$' + Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // --- History Management ---
+    function getHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(ticker) {
+      try {
+        let items = getHistory().filter(t => t !== ticker);
+        items.unshift(ticker);
+        items = items.slice(0, 6);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
+        renderHistory();
+      } catch {
+        // Ignore storage errors
+      }
+    }
+
+    function renderHistory() {
+      const items = getHistory();
+      if (!items.length) {
+        historyContainer.classList.add('hidden');
+        historyContainer.classList.remove('flex');
+        return;
+      }
+      historyContainer.classList.remove('hidden');
+      historyContainer.classList.add('flex');
+      historyList.innerHTML = items.map(t => `
+        <button type="button" data-ticker="${t}" class="history-ticker px-2.5 py-1 rounded-md text-[11px] font-semibold bg-bgCardHover/80 hover:bg-slate-700 border border-borderDark text-slate-300 hover:text-white transition">
+          ${t}
+        </button>
+      `).join('');
+
+      historyList.querySelectorAll('.history-ticker').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-ticker');
+          tickerInput.value = t;
+          runAnalysis(t);
+        });
+      });
+    }
+
+    // --- Exponential Backoff Fetch ---
+    async function fetchWithRetry(url, options, maxRetries = 3) {
+      let delay = 1000;
+      for (let i = 0; i <= maxRetries; i++) {
+        try {
+          const res = await fetch(url, options);
+          if (!res.ok) {
+            if (res.status === 429 && i < maxRetries) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+            const errText = await res.text();
+            throw new Error(`HTTP ${res.status}: ${errText}`);
+          }
+          return res;
+        } catch (err) {
+          if (i === maxRetries) throw err;
+          await new Promise(r => setTimeout(r, delay));
+          delay *= 2;
+        }
+      }
+    }
+
+    // --- Core Gemini Analysis Call ---
+    async function runAnalysis(rawTicker) {
+      const ticker = (rawTicker || '').trim().toUpperCase().replace(/[^A-Z0-9.\-]/g, '');
+      if (!ticker) {
+        showAlert('กรุณากรอกชื่อหุ้น', 'โปรดพิมพ์ Ticker Symbol เช่น AMPX, SPUS, NVDA หรือ AMD', 'warn');
+        tickerInput.focus();
+        return;
+      }
+
+      hideAlert();
+      emptyState.classList.add('hidden');
+      resultsDashboard.classList.add('hidden');
+      loadingState.classList.remove('hidden');
+      loadingText.textContent = `กำลังค้นหาข้อมูลล่าสุดและวิเคราะห์ ${ticker} สำหรับกรอบเวลา 1–2 สัปดาห์...`;
+      analyzeBtn.disabled = true;
+      analyzeBtn.classList.add('opacity-60', 'cursor-not-allowed');
+
+      const todayStr = new Date().toLocaleDateString('th-TH', { year: 'numeric', month: 'long', day: 'numeric' });
+
+      const systemPrompt = `คุณคือนักวิเคราะห์เทคนิคและนักเทรด Swing Trade มืออาชีพสำหรับตลาดหุ้นสหรัฐฯ
+หน้าที่ของคุณคือวิเคราะห์หุ้นตาม Ticker ที่ผู้ใช้ส่งมา สำหรับกรอบเวลาการเทรดระยะสั้น 1–2 สัปดาห์ข้างหน้า (นับจากวันที่ ${todayStr})
+ใช้ข้อมูลล่าสุดจาก Google Search Grounding เพื่ออ้างอิงราคาตลาดปัจจุบัน ข่าวสารบริษัท วันประกาศงบ และตัวเลขเศรษฐกิจที่เกี่ยวข้อง
+
+ตอบกลับเป็น JSON ที่ถูกต้องตามโครงสร้างนี้เท่านั้น (ห้ามใส่ markdown code fence ครอบ หรือข้อความอื่นนอกเหนือจาก JSON):
+{
+  "ticker": "AMPX",
+  "companyName": "ชื่อบริษัทเต็ม",
+  "currentPrice": 8.75,
+  "bias": "Bullish | Neutral | Bearish",
+  "confidence": "สูง | ปานกลาง | ต่ำ",
+  "summary": "สรุปมุมมองแนวโน้ม 1–2 สัปดาห์ข้างหน้าเป็นภาษาไทย กระชับ ชัดเจน 2-3 ประโยค",
+  "support1": 8.50,
+  "support2": 7.85,
+  "resistance1": 9.25,
+  "resistance2": 9.80,
+  "entryPrice": 8.70,
+  "entryZoneText": "$8.50 - $8.75",
+  "takeProfit1": 9.25,
+  "takeProfit2": 9.80,
+  "stopLoss": 7.95,
+  "technicals": {
+    "rsiSignal": "เป็นกลาง | ซื้อมากไป | ขายมากไป | ฟื้นตัว",
+    "rsiText": "อธิบายสั้นๆ ภาษาไทย",
+    "macdSignal": "ตัดขึ้น | ตัดลง | ทรงตัว",
+    "macdText": "อธิบายสั้นๆ ภาษาไทย",
+    "emaSignal": "เหนือ EMA20 | ใต้ EMA50 | เรียงตัวขาขึ้น | ฯลฯ",
+    "emaText": "อธิบายตำแหน่งราคาเทียบ EMA 20/50/100/200",
+    "volumeSignal": "สูงกว่าเฉลี่ย | ปกติ | เบาบาง",
+    "volumeText": "อธิบายพฤติกรรมวอลุ่มล่าสุด"
+  },
+  "catalysts": [
+    "ปัจจัยเร่งหรือข่าวที่ 1 ในช่วง 1-2 สัปดาห์ข้างหน้า",
+    "ปัจจัยเร่งหรือข่าวที่ 2",
+    "ปัจจัยเร่งหรือข่าวที่ 3"
+  ],
+  "riskLevel": "ต่ำ | ปานกลาง | สูง",
+  "riskAssessment": "สรุปความเสี่ยงที่ต้องระวังในการเทรดรอบสั้นนี้เป็นภาษาไทย"
+}`;
+
+      const userQuery = `วิเคราะห์หุ้น ${ticker} สำหรับการเทรดระยะสั้น (Swing Trade) 1–2 สัปดาห์ข้างหน้า พร้อมราคาปัจจุบัน แนวรับแนวต้าน แผนเทรด และข่าวสารล่าสุด`;
+
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=${apiKey}`;
+        const payload = {
+          contents: [{ parts: [{ text: userQuery }] }],
+          tools: [{ google_search: {} }],
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          generationConfig: {
+            temperature: 0.4
+          }
+        };
+
+        const response = await fetchWithRetry(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        const candidate = result.candidates?.[0];
+        const rawText = candidate?.content?.parts?.[0]?.text;
+
+        if (!rawText) {
+          throw new Error('ไม่ได้รับข้อมูลตอบกลับจาก AI กรุณาลองใหม่อีกครั้ง');
+        }
+
+        // Extract JSON safely (strip optional markdown fences)
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          throw new Error('ไม่สามารถแปลงรูปแบบข้อมูลวิเคราะห์ได้ กรุณาลองใหม่อีกครั้ง');
+        }
+        const data = JSON.parse(jsonMatch[0]);
+
+        // Extract grounding sources
+        let sources = [];
+        const attributions = candidate?.groundingMetadata?.groundingAttributions || [];
+        sources = attributions
+          .map(a => ({ uri: a.web?.uri, title: a.web?.title }))
+          .filter(s => s.uri && s.title);
+
+        renderDashboard(data, sources);
+        saveHistory(data.ticker || ticker);
+
+      } catch (err) {
+        console.error(err);
+        loadingState.classList.add('hidden');
+        emptyState.classList.remove('hidden');
+        showAlert(
+          'เกิดข้อผิดพลาดในการวิเคราะห์หุ้น',
+          err.message || 'ไม่สามารถเชื่อมต่อกับ Gemini API ได้ในขณะนี้ กรุณาลองใหม่อีกครั้ง',
+          'error'
+        );
+      } finally {
+        analyzeBtn.disabled = false;
+        analyzeBtn.classList.remove('opacity-60', 'cursor-not-allowed');
+      }
+    }
+
+    // --- Render Results ---
+    function renderDashboard(d, sources) {
+      latestPlanData = d;
+
+      // Header Info
+      document.getElementById('resTicker').textContent = (d.ticker || '—').toUpperCase();
+      document.getElementById('resCompanyName').textContent = d.companyName || '—';
+      document.getElementById('resPrice').textContent = formatPrice(d.currentPrice);
+      document.getElementById('resSummary').textContent = d.summary || '—';
+
+      // Bias Badge Styling
+      const biasBadge = document.getElementById('resBiasBadge');
+      const bias = (d.bias || 'Neutral').toLowerCase();
+      biasBadge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border';
+      if (bias.includes('bull')) {
+        biasBadge.classList.add('bg-bull/15', 'text-bull', 'border-bull/40');
+        biasBadge.innerHTML = '<i class="fa-solid fa-arrow-trend-up"></i> ขาขึ้น (Bullish)';
+      } else if (bias.includes('bear')) {
+        biasBadge.classList.add('bg-bear/15', 'text-bearSoft', 'border-bear/40');
+        biasBadge.innerHTML = '<i class="fa-solid fa-arrow-trend-down"></i> ขาลง (Bearish)';
+      } else {
+        biasBadge.classList.add('bg-warn/15', 'text-warn', 'border-warn/40');
+        biasBadge.innerHTML = '<i class="fa-solid fa-arrows-left-right"></i> พักตัว (Neutral)';
+      }
+
+      document.getElementById('resConfidenceBadge').textContent = `ความเชื่อมั่น: ${d.confidence || 'ปานกลาง'}`;
+
+      // Trading Plan
+      document.getElementById('resEntryZone').textContent = d.entryZoneText || formatPrice(d.entryPrice);
+      document.getElementById('resTP1').textContent = formatPrice(d.takeProfit1);
+      document.getElementById('resTP2').textContent = formatPrice(d.takeProfit2);
+      document.getElementById('resSL').textContent = formatPrice(d.stopLoss);
+
+      // Calculate R:R
+      const entry = Number(d.entryPrice || d.currentPrice);
+      const sl = Number(d.stopLoss);
+      const tp1 = Number(d.takeProfit1);
+      if (entry && sl && tp1 && entry !== sl) {
+        const risk = Math.abs(entry - sl);
+        const reward = Math.abs(tp1 - entry);
+        document.getElementById('resRR').textContent = `1 : ${(reward / risk).toFixed(2)}`;
+      } else {
+        document.getElementById('resRR').textContent = '—';
+      }
+
+      // Support & Resistance
+      document.getElementById('resR2').textContent = formatPrice(d.resistance2);
+      document.getElementById('resR1').textContent = formatPrice(d.resistance1);
+      document.getElementById('resS1').textContent = formatPrice(d.support1);
+      document.getElementById('resS2').textContent = formatPrice(d.support2);
+
+      // Technical Indicators
+      const t = d.technicals || {};
+      document.getElementById('techRsiSignal').textContent = t.rsiSignal || '—';
+      document.getElementById('techRsiText').textContent = t.rsiText || '—';
+      document.getElementById('techMacdSignal').textContent = t.macdSignal || '—';
+      document.getElementById('techMacdText').textContent = t.macdText || '—';
+      document.getElementById('techEmaSignal').textContent = t.emaSignal || '—';
+      document.getElementById('techEmaText').textContent = t.emaText || '—';
+      document.getElementById('techVolSignal').textContent = t.volumeSignal || '—';
+      document.getElementById('techVolText').textContent = t.volumeText || '—';
+
+      // Catalysts
+      const catalystsEl = document.getElementById('resCatalysts');
+      const catalysts = Array.isArray(d.catalysts) ? d.catalysts : [];
+      if (catalysts.length) {
+        catalystsEl.innerHTML = catalysts.map(c => `
+          <li class="flex items-start gap-2.5 bg-bgMain/70 border border-borderDark/70 rounded-xl p-3">
+            <i class="fa-solid fa-circle-dot text-warn text-[11px] mt-1 shrink-0"></i>
+            <span class="text-xs sm:text-sm leading-relaxed">${c}</span>
+          </li>
+        `).join('');
+      } else {
+        catalystsEl.innerHTML = '<li class="text-xs text-slate-400">ไม่มีข้อมูลปัจจัยเร่งเพิ่มเติม</li>';
+      }
+
+      // Risk Assessment
+      document.getElementById('resRiskLevel').textContent = `ความเสี่ยง: ${d.riskLevel || 'ปานกลาง'}`;
+      document.getElementById('resRiskText').textContent = d.riskAssessment || '—';
+
+      // Sync Calculator Inputs with AI Plan
+      syncCalculatorWithPlan();
+
+      // Grounding Sources
+      const sourcesBox = document.getElementById('sourcesBox');
+      const sourcesList = document.getElementById('sourcesList');
+      if (sources && sources.length) {
+        sourcesBox.classList.remove('hidden');
+        sourcesList.innerHTML = sources.slice(0, 6).map(s => `
+          <a href="${s.uri}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-[11px] px-2.5 py-1 rounded-lg bg-bgMain hover:bg-bgCardHover border border-borderDark text-slate-300 hover:text-bullSoft transition">
+            <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+            <span class="truncate max-w-[180px]">${s.title}</span>
+          </a>
+        `).join('');
+      } else {
+        sourcesBox.classList.add('hidden');
+      }
+
+      // Show Dashboard
+      loadingState.classList.add('hidden');
+      resultsDashboard.classList.remove('hidden');
+      resultsDashboard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    // --- Position Sizing Calculator ---
+    function syncCalculatorWithPlan() {
+      if (!latestPlanData) return;
+      if (latestPlanData.entryPrice || latestPlanData.currentPrice) {
+        calcEntry.value = Number(latestPlanData.entryPrice || latestPlanData.currentPrice).toFixed(2);
+      }
+      if (latestPlanData.stopLoss) calcSL.value = Number(latestPlanData.stopLoss).toFixed(2);
+      if (latestPlanData.takeProfit1) calcTP1.value = Number(latestPlanData.takeProfit1).toFixed(2);
+      if (latestPlanData.takeProfit2) calcTP2.value = Number(latestPlanData.takeProfit2).toFixed(2);
+      updateCalculator();
+    }
+
+    function updateCalculator() {
+      const capital = parseFloat(calcCapital.value) || 0;
+      const riskPct = parseFloat(calcRiskPct.value) || 0;
+      const entry = parseFloat(calcEntry.value) || 0;
+      const sl = parseFloat(calcSL.value) || 0;
+      const tp1 = parseFloat(calcTP1.value) || 0;
+      const tp2 = parseFloat(calcTP2.value) || 0;
+
+      const outShares = document.getElementById('outShares');
+      const outPositionValue = document.getElementById('outPositionValue');
+      const outRR = document.getElementById('outRR');
+      const outRiskPerShare = document.getElementById('outRiskPerShare');
+      const outMaxLoss = document.getElementById('outMaxLoss');
+      const outProfit = document.getElementById('outProfit');
+
+      const riskPerShare = Math.abs(entry - sl);
+      if (capital <= 0 || riskPct <= 0 || entry <= 0 || riskPerShare === 0) {
+        outShares.textContent = '—';
+        outPositionValue.textContent = 'มูลค่าไม้: —';
+        outRR.textContent = '—';
+        outRiskPerShare.textContent = 'ความเสี่ยง/หุ้น: —';
+        outMaxLoss.textContent = '—';
+        outProfit.textContent = '—';
+        return;
+      }
+
+      const maxRiskBudget = capital * (riskPct / 100);
+      const shares = Math.floor(maxRiskBudget / riskPerShare);
+      const positionValue = shares * entry;
+      const actualMaxLoss = shares * riskPerShare;
+      const reward1 = Math.abs(tp1 - entry);
+      const reward2 = Math.abs(tp2 - entry);
+      const rr1 = reward1 / riskPerShare;
+      const rr2 = reward2 / riskPerShare;
+
+      outShares.textContent = `${shares.toLocaleString()} หุ้น`;
+      outPositionValue.textContent = `มูลค่าไม้: ${formatMoney(positionValue)}`;
+      outRR.textContent = `1:${rr1.toFixed(1)} / 1:${rr2.toFixed(1)}`;
+      outRiskPerShare.textContent = `ความเสี่ยง/หุ้น: ${formatMoney(riskPerShare)}`;
+      outMaxLoss.textContent = `-${formatMoney(actualMaxLoss)} (${riskPct}%)`;
+      outProfit.textContent = `+${formatMoney(shares * reward1)} / +${formatMoney(shares * reward2)}`;
+    }
+
+    // --- Event Listeners ---
+    analyzeForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      runAnalysis(tickerInput.value);
+    });
+
+    document.querySelectorAll('.quick-ticker').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const ticker = btn.getAttribute('data-ticker');
+        tickerInput.value = ticker;
+        runAnalysis(ticker);
+      });
+    });
+
+    clearAllBtn.addEventListener('click', () => {
+      tickerInput.value = '';
+      latestPlanData = null;
+      hideAlert();
+      resultsDashboard.classList.add('hidden');
+      loadingState.classList.add('hidden');
+      emptyState.classList.remove('hidden');
+      localStorage.removeItem(HISTORY_KEY);
+      renderHistory();
+      showAlert('ล้างข้อมูลเรียบร้อย', 'ลบผลการวิเคราะห์และประวัติหุ้นล่าสุดแล้ว', 'info');
+    });
+
+    closeAlertBtn.addEventListener('click', hideAlert);
+
+    document.querySelectorAll('.calc-input').forEach(input => {
+      input.addEventListener('input', updateCalculator);
+    });
+
+    syncPlanBtn.addEventListener('click', syncCalculatorWithPlan);
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      renderHistory();
+      updateCalculator();
+    });
+  </script>
+</body>
+</html>
